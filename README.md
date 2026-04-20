@@ -113,6 +113,12 @@ OPENAI_API_KEY=your-openai-api-key
 
 If you do not provide a `.env` file, the project uses default settings.
 
+The frontend can also use an environment variable in `frontend/.env.local`:
+
+```text
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+```
+
 ## How the Project Works
 
 - The **frontend** uses `frontend/src/lib/api.ts` to communicate with backend routes.
@@ -143,9 +149,65 @@ Yes — you can publish this project on GitHub.
 - Keep secrets out of Git. Do not commit `.env` or keys.
 - Use the root `README.md` for project documentation.
 
+## Deploying on Render
+
+This project should be deployed as two separate Render services:
+
+### 1. Create a PostgreSQL database
+
+In Render, create a PostgreSQL database first. Copy its external connection string and use it as the backend `DATABASE_URL`.
+
+### 2. Deploy the backend
+
+Create a new Render `Web Service` from this GitHub repository with these settings:
+
+- Root Directory: `backend`
+- Environment: `Python 3`
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+
+Backend environment variables:
+
+```text
+DATABASE_URL=postgresql://...
+SECRET_KEY=use-a-long-random-secret
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+UPLOAD_DIR=uploads
+OPENAI_API_KEY=your-openai-api-key
+CORS_ORIGINS=https://your-frontend-name.onrender.com
+```
+
+Notes:
+
+- Do not use the default SQLite database for production on Render.
+- The backend now reads `CORS_ORIGINS` from environment variables, so your Render frontend domain can be allowed without changing code again.
+
+### 3. Deploy the frontend
+
+Create a second Render `Web Service` from the same GitHub repository with these settings:
+
+- Root Directory: `frontend`
+- Environment: `Node`
+- Build Command: `npm install && npm run build`
+- Start Command: `npm start`
+
+Frontend environment variables:
+
+```text
+NEXT_PUBLIC_API_URL=https://your-backend-name.onrender.com
+```
+
+### 4. Test after deployment
+
+After both services finish deploying:
+
+1. Open the backend URL and test `/health`.
+2. Open the frontend URL.
+3. Try signup, login, job pages, and resume upload.
+
 ## Notes
 
-- The backend is configured to allow CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
+- The backend CORS allowlist is controlled by `CORS_ORIGINS`.
 - Resume analysis currently works best with PDF resumes, though other formats are accepted.
 - This prototype is designed for easy extension into a production-ready hiring system.
 
